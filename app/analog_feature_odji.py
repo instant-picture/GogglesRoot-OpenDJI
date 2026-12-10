@@ -381,10 +381,10 @@ def install(adb, log, step, done, force=False, persist_sh=None):
                        "ANALOG -> CHANNEL -> MODE: OK, change, OK - the "
                        "change applies only after the second OK) after a "
                        "power cycle, the goggles hook the modem - about "
-                       "20-30 s, nothing moves on screen during it (don't "
-                       "press anything), and a connected drone drops. "
-                       "Switching back to DIGITAL also takes time before "
-                       "the video returns - it is not an instant switch.")
+                       "20-30 s - don't press anything while it hooks, "
+                       "and a connected drone drops. "
+                       "Switching back to DIGITAL is almost instant - the "
+                       "video returns within seconds.")
         else:
             step(6, "fail", "Reboot did not happen - power-cycle manually")
             log("Device still on adb 15 s after the sysrq trigger - the "
