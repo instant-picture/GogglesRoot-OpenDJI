@@ -354,11 +354,12 @@ def install(adb, log, step, done, force=False, persist_sh=None):
                            "failed. Click Root Goggles again.")
                 return
         _sh(adb, "touch %s/hook-autostart" % ON_DEVICE_DIR)
-        # Spectrum overlay off by default: the user asked for a stock-looking
-        # idle screen; analog is entered via the ODJI sidebar row (menu.cmd
-        # "analog"/"open") or long-press BACK. Delete sdr-view-off to get the
-        # idle RF spectrum/waterfall overlay back.
-        _sh(adb, "touch %s/sdr-view-off" % ON_DEVICE_DIR)
+        # RF spectrum/waterfall overlay is AVAILABLE by default: it only draws
+        # while the daemon is in ANALOG/SCAN mode with the menu closed, so it
+        # never covers live digital video. Clear any stale sdr-view-off flag
+        # left by older installs. (Manual override: to force the overlay off,
+        # recreate the flag with: touch /data/local/tmp/odji/sdr-view-off.)
+        _sh(adb, "rm -f %s/sdr-view-off" % ON_DEVICE_DIR)
         _sh(adb, "sync")
         step(5, "ok", "Boot hook armed")
         log("Boot persistence: persist.sh + hook-autostart marker in place.")
