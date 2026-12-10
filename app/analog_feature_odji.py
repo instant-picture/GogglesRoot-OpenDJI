@@ -323,6 +323,7 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         # because a reboot is what the old flow required anyway.
         step(4, "run", "Re-initializing the video path (~15 s)...")
         _sh(adb,
+            "pkill -x s2_sdr_daemon 2>/dev/null; sleep 0.5; "
             "echo 0 > /sys/class/gpio/gpio0/value 2>/dev/null; "
             "usleep 20000; echo 1 > /sys/class/gpio/gpio0/value 2>/dev/null; "
             "setprop dji.sdrs_agent_service 0 2>/dev/null; sleep 1; "
