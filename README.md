@@ -11,7 +11,7 @@ Same double-click experience as [OpenGoggles](https://github.com/morrob955/OpenG
 | Button | Effect |
 |---|---|
 | **Root Goggles** | Session ADB root over DJI's DUML diagnostic protocol, SELinux permissive (guarded devmem), deploys a boot payload into the stock `upgrade_test` saved-command path, arms the self-rearming boot trigger, reboots and verifies. |
-| **Install Analog FPV + ODJI Menu** | Pushes the OpenDJI analog runtime (M7 hook, SDR daemon, tools), installs the ODJI menu mods, restarts the UI under the mod loader, arms boot autostart. The modem is NOT touched — no reboot, no waiting; analog arms at the next power cycle. |
+| **Install Analog FPV + ODJI Menu** | Pushes the OpenDJI analog runtime (M7 hook, SDR daemon, tools), installs the ODJI menu mods, restarts the UI under the mod loader, arms boot autostart, then reboots the goggles once. The installer does NOT touch the modem — the boot chain hooks it during the reboot. |
 | **Unroot / Restore Stock** | Stops analog, deletes every file the installers wrote, restores stock UI, disarms the boot trigger, verifies stock state. Power-cycle once afterwards. |
 
 After installing, no PC is needed: every power cycle the goggles re-hook their own modem and restore the menu automatically.
@@ -46,11 +46,11 @@ After installing, no PC is needed: every power cycle the goggles re-hook their o
 9. Plug the goggles in via USB (data cable, direct port — no hub) and power them on at the home screen. The status dot turns green **"Ready to root"**.
 10. Click **Root Goggles**. The goggles reboot once; the installer verifies the payload ran and re-armed. Wait for **"Persistent root installed and verified"**.
 
-### Analog FPV (about 1 minute)
+### Analog FPV (install ~1 minute, then reboot + ~2 minute wait)
 
-11. Goggles still plugged in, click **Install Analog FPV + ODJI Menu**. This pushes the runtime, swaps the UI under the mod loader and arms boot autostart. The modem is NOT touched and there is no reboot — digital video keeps working immediately.
+11. Goggles still plugged in, click **Install Analog FPV + ODJI Menu**. This pushes the runtime, swaps the UI under the mod loader, arms boot autostart and reboots the goggles once. The modem is NOT touched during install — the reboot is what arms the analog hook.
 12. Wait for **"Analog FPV + ODJI menu installed"**. The **ODJI** row now appears in the goggles' sidebar menu — channel grid (11 bands × 8 channels + free-frequency editor), radio/antenna routes, picture, DVR, live stats and themes.
-13. When you want **analog**, power-cycle the goggles once (~2 min to re-hook the modem; the boot chain does it, then re-arms it at every power cycle from then on). No PC needed either way. Do not power-cycle within ~8 seconds of boot (the re-arm writes its trigger in that window).
+13. After the goggles restart, **wait about 2 minutes, then connect the drone**: the analog hook bring-up runs about 55 s into boot and resets the modem for roughly a minute — a drone connected during that window will drop. When it finishes, digital video is live and analog is armed — BACK long-press opens the ODJI menu to switch modes. Do not power-cycle within ~8 seconds of boot (the re-arm writes its trigger in that window).
 
 ### Uninstall
 

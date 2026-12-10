@@ -71,10 +71,10 @@ STEP_TITLES = [
     "Check goggles + firmware",
     "Unlock SELinux",
     "Push analog runtime",
-    "Bring up Sparrow2 hook",
     "Install ODJI menu + UI",
     "Arm boot persistence",
     "Verify analog stack",
+    "Reboot goggles",
 ]
 
 UNROOT_STEP_TITLES = [
@@ -254,16 +254,15 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         step(2, "ok", "Runtime installed")
         log("Analog runtime + mods pushed.")
 
-        # (v1.0.18: no install-time bring-up. The installer does NOT touch
-        # the modem at all - the boot chain hooks it at every power cycle,
-        # and hooking here was wasted work the next reboot threw away.
-        # Staying modem-free also keeps the install clear of the stuck
-        # video path (VideoReceiver "mdc:connecting" with the radio up)
-        # that hooked-modem + mid-session agent restarts produce. Digital
-        # video runs on the stock modem immediately; analog arms itself
-        # at the next power cycle.)
+        # (v1.0.18/19: no install-time bring-up. The installer does NOT
+        # touch the modem - the boot chain hooks it during the reboot at
+        # the end of this flow, which is the field-proven ordering (UI
+        # swap first, hook second). Hooking mid-install was wasted work:
+        # the install-time hook got thrown away by the reboot, and a
+        # hooked modem + mid-session agent restarts are what produced the
+        # stuck video path ("mdc:connecting" with the radio up).)
 
-        step(4, "run", "Installing ODJI UI + restarting...")
+        step(3, "run", "Installing ODJI UI + restarting...")
         log("Restarting the stock UI under the mod loader...")
         # Clear any stale bring-up skip flag so a reinstall retries analog on
         # the very next boot instead of waiting one clean stock boot to consume
@@ -289,14 +288,14 @@ def install(adb, log, step, done, force=False, persist_sh=None):
                     ON_DEVICE_DIR, ON_DEVICE_DIR))
         time.sleep(6)
         if not _sh(adb, "pidof dji_glasses"):
-            step(4, "fail", "Mod UI failed to start")
+            step(3, "fail", "Mod UI failed to start")
             done(False, "The mod UI failed to start (see odji-ui.log on the "
                        "goggles). Stock digital may need a power cycle.")
             return
-        step(4, "ok", "ODJI menu live")
+        step(3, "ok", "ODJI menu live")
         log("ODJI UI running.")
 
-        step(5, "run", "Arming boot persistence...")
+        step(4, "run", "Arming boot persistence...")
         _sh(adb, "mkdir -p /cache/upgrade_test")
         armed = (_sh(adb, "[ -f /cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_"
                           "CMD ] && echo Y") == "Y" and
@@ -307,23 +306,23 @@ def install(adb, log, step, done, force=False, persist_sh=None):
             with open(tmp, "w", newline="\n") as f:
                 f.write(persist_sh)
             if not _push(adb, tmp, "/cache/upgrade_test/persist.sh", log):
-                step(5, "fail", "persist.sh push failed")
+                step(4, "fail", "persist.sh push failed")
                 done(False, "Failed to deploy persist.sh.")
                 return
             _sh(adb, "chmod 755 /cache/upgrade_test/persist.sh")
         if not armed:
             log("Root trigger files missing - re-arming the boot trigger.")
             if not _arm_trigger(adb, log):
-                step(5, "fail", "Trigger re-arm failed")
+                step(4, "fail", "Trigger re-arm failed")
                 done(False, "Boot trigger files were missing and the re-arm "
                            "failed. Click Root Goggles again.")
                 return
         _sh(adb, "touch %s/hook-autostart" % ON_DEVICE_DIR)
         _sh(adb, "sync")
-        step(5, "ok", "Boot hook armed")
+        step(4, "ok", "Boot hook armed")
         log("Boot persistence: persist.sh + hook-autostart marker in place.")
 
-        step(6, "run", "Verifying...")
+        step(5, "run", "Verifying...")
         time.sleep(3)
         st = device_state(adb)
         # Menu stays CLOSED after install (BACK long-press opens it). A
@@ -331,19 +330,47 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         # installer never touches the modem. Verify the modded UI only.
         _sh(adb, "rm -f %s/analog-on" % ON_DEVICE_DIR)
         if not st["ui"]:
-            step(6, "fail", "Verify failed")
+            step(5, "fail", "Verify failed")
             done(False, "Analog installed but verification failed "
                        "(ui=%s). Check the log." % (st["ui"] or "none"))
             return
-        step(6, "ok", "ODJI UI verified")
-        done(True, "Analog FPV + ODJI menu installed - no reboot needed. "
-                   "Digital video runs on the stock modem right away (if a "
-                   "drone was connected and streaming, reconnect it - the "
-                   "UI swap drops the link). ANALOG arms itself at the next "
-                   "power cycle: switch the goggles off and on whenever you "
-                   "want it (~2 min to re-hook, then it stays armed for "
-                   "every boot). BACK long-press opens the ODJI menu; "
-                   "switch modes there. No PC needed after this.")
+        step(5, "ok", "ODJI UI verified")
+
+        # REBOOT (v1.0.19, user spec): the installer never touches the
+        # modem, so THIS reboot is what arms analog - the boot chain runs
+        # the hook bring-up about 55 s into boot and resets the modem for
+        # roughly a minute; a drone connected during that window drops.
+        # Verify the reboot command actually went through; on failure
+        # tell the user to power-cycle instead of reporting success.
+        step(6, "run", "Rebooting goggles...")
+        try:
+            r = subprocess.run([adb, "reboot"], capture_output=True,
+                               text=True, timeout=15)
+            rc, err = r.returncode, (r.stderr or "").strip()
+        except Exception as e:
+            rc, err = -1, str(e)
+        if rc == 0:
+            step(6, "ok", "Reboot triggered")
+            log("adb reboot accepted - the goggles are restarting.")
+            done(True, "Analog FPV + ODJI menu installed - the goggles are "
+                       "rebooting now. Wait about 2 minutes after the "
+                       "goggles restart, then connect the drone. The analog "
+                       "hook bring-up runs about 55 s into boot and resets "
+                       "the modem for roughly a minute - a drone connected "
+                       "during that window will drop. After the wait, "
+                       "digital video is live and analog is armed: BACK "
+                       "long-press opens the ODJI menu to switch modes.")
+        else:
+            step(6, "fail", "Auto-reboot failed - power-cycle manually")
+            log("adb reboot failed (rc=%s): %s" % (rc, err or "(no stderr)"))
+            done(False, "Analog FPV + ODJI menu is installed, but the "
+                        "automatic reboot did not go through%s. Power-cycle "
+                        "the goggles manually, then wait about 2 minutes "
+                        "after they come back on, then connect the drone - "
+                        "the analog hook bring-up resets the modem about "
+                        "55 s into boot, and a drone connected during that "
+                        "window will drop."
+                        % (": " + err if err else ""))
     except Exception as e:
         log("ERROR: %s" % e)
         done(False, "Unexpected error: %s" % e)
