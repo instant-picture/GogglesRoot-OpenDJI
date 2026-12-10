@@ -372,24 +372,23 @@ def install(adb, log, step, done, force=False, persist_sh=None):
             step(6, "ok", "Goggles rebooting")
             log("Device dropped off adb - kernel reset confirmed.")
             done(True, "Analog FPV + ODJI menu installed - the goggles are "
-                       "rebooting now. Wait about 2 minutes after the "
-                       "goggles restart, then connect the drone. The analog "
-                       "hook bring-up runs about 55 s into boot and resets "
-                       "the modem for roughly a minute - a drone connected "
-                       "during that window will drop. After the wait, "
-                       "digital video is live and analog is armed: BACK "
-                       "long-press opens the ODJI menu to switch modes.")
+                       "rebooting now. Digital works as soon as they are "
+                       "back up (about 40 s): connect the drone any time. "
+                       "Analog is on demand: the first time you pick ANALOG "
+                       "in the ODJI menu (BACK long-press) after a power "
+                       "cycle, the goggles hook the modem - about 30 s, and "
+                       "a connected drone drops during that time. After "
+                       "that, DIGITAL/ANALOG switches are instant until the "
+                       "next power cycle.")
         else:
             step(6, "fail", "Reboot did not happen - power-cycle manually")
             log("Device still on adb 15 s after the sysrq trigger - the "
                 "reboot did not happen.")
             done(False, "Analog FPV + ODJI menu is installed, but the "
                         "automatic reboot did not go through. Power-cycle "
-                        "the goggles manually, then wait about 2 minutes "
-                        "after they come back on, then connect the drone - "
-                        "the analog hook bring-up resets the modem about "
-                        "55 s into boot, and a drone connected during that "
-                        "window will drop.")
+                        "the goggles manually; digital works as soon as they "
+                        "are back up, and analog arms on demand the first "
+                        "time you pick ANALOG in the ODJI menu (~30 s).")
     except Exception as e:
         log("ERROR: %s" % e)
         done(False, "Unexpected error: %s" % e)

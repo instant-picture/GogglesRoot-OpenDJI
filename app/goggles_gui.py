@@ -105,31 +105,80 @@ touch /cache/upgrade_test/persist_proof_ok
   fi
 ) &
 
-# 4) ON-DEVICE HOOK BRING-UP: the goggles hook their own Sparrow2 at boot,
-# no PC needed. Gated by the marker file (delete /data/local/tmp/odji/
-# hook-autostart to disable). Staging is RAM-only: a failed or cancelled
-# bring-up leaves stock after a power cycle. Runs after the UI swap settles
-# (sleep 55) so the two background phases don't race for USB/agent.
+# 4) ANALOG HOOK ON DEMAND (v1.0.21). The modem is NOT hooked at boot any
+# more: digital runs on the stock modem from power-on, with no 2-minute
+# wait. A watcher sees the first "set-mode analog" the ODJI menu writes
+# while no daemon is running, hooks the modem (~30 s, link drops), then
+# replays that request to the fresh daemon. The hook still happens after the
+# UI swap, same order as the old boot path. Once hooked, the daemon handles
+# every later DIGITAL/ANALOG switch until power-off.
+#   hook-autostart  : analog enabled (written by the installer)
+#   hook-on-boot    : optional, restores the old hook-at-boot behaviour
+# Staging is RAM-only: a failed bring-up rolls back to stock digital.
 (
-  sleep 55
   ODJI=/data/local/tmp/odji
+  PLOG=/cache/upgrade_test/persist.log
+  B=$(getprop persist.sys.boot_index)
   [ -f "$ODJI/hook-autostart" ] || exit 0
   [ -f "$ODJI/bringup_on.sh" ] || exit 0
-  # SELF-HEAL (v1.0.6 field fix): a failed bring-up leaves bringup-skip; the
-  # NEXT boot runs clean stock (digital video guaranteed) and CONSUMES the
-  # flag, so the boot after that retries bring-up automatically. Field
-  # behavior: one failed boot costs one clean reboot, then analog is back --
-  # no PC needed. (Without this consume step the flag would stick until a
-  # reinstall and disable analog for good.)
-  if [ -f "$ODJI/bringup-skip" ]; then
-    B=$(getprop persist.sys.boot_index)
-    echo "bringup_skipped_boot_${B} (previous bringup failed; retrying next boot)" >> /cache/upgrade_test/persist.log
-    rm -f "$ODJI/bringup-skip"
+  hook() {
+    /system/bin/sh "$ODJI/bringup_on.sh" >> $PLOG 2>&1
+    R=$?
+    echo "bringup_rc_${R}_boot_${B}" >> $PLOG
+    return $R
+  }
+  if [ -f "$ODJI/hook-on-boot" ]; then
+    # Legacy path, unchanged: hook ~55 s into every boot, with the
+    # one-clean-boot self-heal after a failed bring-up.
+    sleep 55
+    if [ -f "$ODJI/bringup-skip" ]; then
+      echo "bringup_skipped_boot_${B} (previous bringup failed; retrying next boot)" >> $PLOG
+      rm -f "$ODJI/bringup-skip"
+      exit 0
+    fi
+    hook
     exit 0
   fi
-  B=$(getprop persist.sys.boot_index)
-  /system/bin/sh "$ODJI/bringup_on.sh" >> /cache/upgrade_test/persist.log 2>&1
-  echo "bringup_rc_$?_boot_${B}" >> /cache/upgrade_test/persist.log
+  # On demand: no boot-time hook exists, so the skip flag means nothing.
+  rm -f "$ODJI/bringup-skip"
+  # The mod UI (and the menu with it) comes up ~25-35 s into boot.
+  sleep 35
+  CMD=$ODJI/analog.cmd
+  touch "$CMD"
+  OFF=$(wc -c < "$CMD")
+  echo "hook_on_demand_armed_boot_${B}" >> $PLOG
+  while ! pidof s2_sdr_daemon >/dev/null; do
+    sleep 1
+    SZ=$(wc -c < "$CMD" 2>/dev/null)
+    SZ=${SZ:-0}
+    # The menu rotates analog.cmd past 64 KiB; start over if it shrank.
+    [ "$SZ" -lt "$OFF" ] && OFF=0
+    [ "$SZ" -gt "$OFF" ] || continue
+    NEW=$(tail -c +$((OFF+1)) "$CMD")
+    OFF=$SZ
+    # Act only if the LAST mode line is analog (ANALOG then DIGITAL = no-op).
+    LAST=$(echo "$NEW" | grep '^set-mode ' | tail -n 1)
+    case "$LAST" in "set-mode analog"*) ;; *) continue ;; esac
+    # Keep that request plus the settings lines the menu wrote after it.
+    N=$(echo "$NEW" | grep -n '^set-mode analog' | tail -n 1 | cut -d: -f1)
+    REQ=$(echo "$NEW" | tail -n +$N)
+    echo "analog_requested_boot_${B}: $LAST" >> $PLOG
+    if hook; then
+      # bring-up returns only after the daemon is reading analog.cmd
+      echo "$REQ" >> "$CMD"
+      echo "analog_applied_boot_${B}" >> $PLOG
+    else
+      # bring-up rolled back to stock digital; make the menu agree and stay
+      # digital until the next power cycle (no retry loop on a broken hook).
+      rm -f "$ODJI/bringup-skip"
+      if [ -f "$ODJI/analog.conf" ]; then
+        sed -i 's/^mode=.*/mode=0/' "$ODJI/analog.conf" 2>/dev/null
+      fi
+      echo "analog_failed_boot_${B} (digital until next boot)" >> $PLOG
+    fi
+    exit 0
+  done
+  echo "hook_on_demand_exit_boot_${B} (daemon already running)" >> $PLOG
 ) &
 """
 

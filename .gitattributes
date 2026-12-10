@@ -1,0 +1,2 @@
+# Shell scripts run on the goggles: never let Windows checkouts add CRLF.
+*.sh text eol=lf

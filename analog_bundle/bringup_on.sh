@@ -331,17 +331,19 @@ if [ -x "$DAEMON" ]; then
   # upstream odji_analog_start.sh): sdr-view must never blit a frame from a
   # previous session.
   rm -f "$ODJI/sdr-canvas.bin"
+  # READY SIGNAL (v1.0.21): the daemon skips everything already in
+  # analog.cmd at startup, then writes analog.status for the first time
+  # (s2_sdr_daemon.c, just before its main loop). Delete the old status,
+  # start the daemon, and wait for the file to reappear: after that, every
+  # line appended to analog.cmd is executed. (Replaces the fixed sleeps and
+  # the set-amask/presend/sleep/window/workers/gate lines - this daemon
+  # does not parse any of them.)
+  rm -f "$ODJI/analog.status"
   setsid "$DAEMON" --daemon > "$ODJI/sdr-daemon.log" 2>&1 < /dev/null &
-  sleep 3
-  {
-    printf 'set-amask 0x04\n'
-    printf 'set-mode digital\n'
-  } >> "$ODJI/analog.cmd"
-  for c in "set-presend 1" "set-sleep 0" "set-window 30" "set-workers 2" "set-gate 0"; do
-    echo "$c" >> "$ODJI/analog.cmd"
-    sleep 1
-  done
-  echo 'set-amask 0x04' >> "$ODJI/analog.cmd"
+  i=0
+  while [ ! -s "$ODJI/analog.status" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
+  [ -s "$ODJI/analog.status" ] || log "warn: daemon never wrote analog.status (10s); commands may be lost"
+  echo 'set-mode digital' >> "$ODJI/analog.cmd"
   log "daemon restarted in DIGITAL (analog is on demand via the ODJI menu)"
 else
   log "warn: $DAEMON missing; hook is up but no daemon/tune (PC go_analog.sh for full stack)"
