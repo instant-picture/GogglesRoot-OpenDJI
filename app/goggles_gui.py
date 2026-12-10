@@ -822,10 +822,10 @@ HTML = r"""
   <div class="card">
     <button class="root-btn" id="rootBtn" onclick="startRoot()" disabled>Root Goggles</button>
     <div class="hint" id="btnHint">Connect your Goggles 3 via USB and power them on.</div>
-    <button class="analog-btn" id="analogBtn" onclick="startAnalog()" disabled>Install Analog FPV + OpenGoggles Menu</button>
-    <div class="hint" id="analogHint">Unlocks after root: one click installs the analog hook, the OpenGoggles menu and boot autostart.</div>
+    <button class="analog-btn" id="analogBtn" onclick="startAnalog()" disabled>Install Analog FPV + ODJI Menu</button>
+    <div class="hint" id="analogHint">Unlocks after root: one click installs the ODJI menu, the analog runtime and boot autostart. Analog hooks itself the first time you pick ANALOG.</div>
     <div class="driver-hint" id="driverHint" style="display:none;">
-      Install <a onclick="openDriver()">DJI Assistant 2</a> — it provides the USB drivers and the firmware updater (analog requires v01.00.1600).
+      Install <a onclick="openDriver()">DJI Assistant 2</a> — it provides the USB drivers and the firmware updater (analog requires v01.00.1400, build 32055).
     </div>
   </div>
 
@@ -839,17 +839,17 @@ HTML = r"""
     <div class="card-title">USING THE MENU</div>
     <div class="guide-banner">
       <span class="kbd">HOLD BACK</span>
-      <div class="status-sub" style="margin-top:0;">Opens the OpenGoggles menu on the goggles. A tap on BACK closes it again.</div>
+      <div class="status-sub" style="margin-top:0;">Opens the ODJI menu on the goggles. A tap on BACK closes it again.</div>
     </div>
     <div class="guide-grid">
-      <div class="guide-item"><div class="tt">Navigate</div><div class="ms">UP / DOWN move through rows and zones. On CHANNELS, UP climbs to the band strip (A-X), then to the tabs.</div></div>
-      <div class="guide-item"><div class="tt">Tabs &amp; values</div><div class="ms">LEFT / RIGHT switch tabs and tune band, channel and values. The D-PAD L/R setting swaps left and right.</div></div>
-      <div class="guide-item"><div class="tt">CHANNELS tab</div><div class="ms">Pick band (A-X) and channel 1-8 with the MHz readout. AUTO SEARCH scans for an active VTX.</div></div>
-      <div class="guide-item"><div class="tt">SYSTEM tab</div><div class="ms">MODE / BACK TO DIGITAL rows toggle analog vs digital. Also D-PAD swap, sounds, DVR, stats and mods.</div></div>
-      <div class="guide-item"><div class="tt">RADIO tab</div><div class="ms">Antenna, route, gain, standard and fine tune for the receiver chain.</div></div>
-      <div class="guide-item"><div class="tt">PICTURE tab</div><div class="ms">Brightness, contrast, saturation, theme, background and presets.</div></div>
+      <div class="guide-item"><div class="tt">Navigate</div><div class="ms">UP / DOWN move through rows; LEFT / RIGHT switch blades (GOGGLE / ANALOG / AIR) and tabs. OK edits the focused row: change the value, then press OK again to apply.</div></div>
+      <div class="guide-item"><div class="tt">MODE</div><div class="ms">ANALOG &rarr; CHANNEL &rarr; MODE toggles DIGITAL / ANALOG. The change applies only after you press OK again to commit.</div></div>
+      <div class="guide-item"><div class="tt">BACK TO DIGITAL</div><div class="ms">ANALOG &rarr; SYSTEM &rarr; BACK TO DIGITAL forces digital back at any time.</div></div>
+      <div class="guide-item"><div class="tt">Channel &amp; search</div><div class="ms">ANALOG &rarr; CHANNEL: band (A-X), channel 1-8 with the MHz readout, fine tune, AUTO SEARCH and TV standard.</div></div>
+      <div class="guide-item"><div class="tt">Signal &amp; air unit</div><div class="ms">Antenna, route, gain: ANALOG &rarr; SIGNAL. AIR &rarr; RADIO is the air unit: bind, channel, TX power, MCS.</div></div>
+      <div class="guide-item"><div class="tt">Picture &amp; look</div><div class="ms">ANALOG &rarr; PICTURE: brightness, contrast, saturation, presets. Theme, background and sounds live under GOGGLE &rarr; DISPLAY.</div></div>
     </div>
-    <div class="hint" style="text-align:left; margin-top:12px;">The analog hook lives in RAM: after a power cycle the boot payload re-hooks the modem and re-opens the menu automatically.</div>
+    <div class="hint" style="text-align:left; margin-top:12px;">The analog hook lives in RAM: after a power cycle the menu is back automatically, and the modem hooks itself the first time you pick ANALOG (~20-30 s).</div>
   </div>
 
   <div class="card">
@@ -886,7 +886,7 @@ function renderStatus(s) {
   const abtn = document.getElementById("analogBtn");
   const ubtn = document.getElementById("unrootBtn");
   document.getElementById("analogHint").textContent =
-    "Unlocks after root: one click installs the analog hook, the OpenGoggles menu and boot autostart.";
+    "Unlocks after root: one click installs the ODJI menu, the analog runtime and boot autostart. Analog hooks itself the first time you pick ANALOG.";
   const hint = document.getElementById("btnHint");
   const driverHint = document.getElementById("driverHint");
   dot.className = "dot " + s.state;
@@ -898,7 +898,7 @@ function renderStatus(s) {
   };
   rooted = false;
   abtn.disabled = true;
-  abtn.textContent = "Install Analog FPV + OpenGoggles Menu";
+  abtn.textContent = "Install Analog FPV + ODJI Menu";
   if (s.state === "rooted") {
     rooted = true;
     t.textContent = "ROOTED";
@@ -933,7 +933,7 @@ function renderStatus(s) {
       abtn.disabled = busy;
       abtn.textContent = (dev && dev.mods && dev.daemon)
         ? "Analog installed — reinstall / repair"
-        : "Install Analog FPV + OpenGoggles Menu";
+        : "Install Analog FPV + ODJI Menu";
       driverHint.style.display = "none";
     }
     offlineCount = 0;

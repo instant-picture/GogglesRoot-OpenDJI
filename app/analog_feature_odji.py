@@ -372,24 +372,28 @@ def install(adb, log, step, done, force=False, persist_sh=None):
             step(6, "ok", "Goggles rebooting")
             log("Device dropped off adb - kernel reset confirmed.")
             done(True, "Analog FPV + ODJI menu installed - the goggles are "
-                       "rebooting now. Digital video launches about 30-40 s "
-                       "after they are back up: connect the drone any time. "
-                       "Analog is on demand: the first time you pick ANALOG "
-                       "in the ODJI menu (BACK long-press) after a power "
-                       "cycle, the goggles hook the modem - about 30 s, and "
-                       "a connected drone drops during that time. Note: the "
-                       "first selection of DIGITAL in a session after a "
-                       "reboot takes time before the video launches again - "
-                       "it is not an instant switch.")
+                       "rebooting now. Digital video appears about 10 s "
+                       "after they are back up; around 30-40 s the screen "
+                       "goes black for a few seconds while the ODJI UI "
+                       "loads - normal, so for a clean start connect the "
+                       "drone after about 40 s. Analog is on demand: the "
+                       "first time you set MODE to ANALOG (ODJI menu -> "
+                       "ANALOG -> CHANNEL -> MODE: OK, change, OK - the "
+                       "change applies only after the second OK) after a "
+                       "power cycle, the goggles hook the modem - about "
+                       "20-30 s, nothing moves on screen during it (don't "
+                       "press anything), and a connected drone drops. "
+                       "Switching back to DIGITAL also takes time before "
+                       "the video returns - it is not an instant switch.")
         else:
             step(6, "fail", "Reboot did not happen - power-cycle manually")
             log("Device still on adb 15 s after the sysrq trigger - the "
                 "reboot did not happen.")
             done(False, "Analog FPV + ODJI menu is installed, but the "
                         "automatic reboot did not go through. Power-cycle "
-                        "the goggles manually; digital works as soon as they "
-                        "are back up, and analog arms on demand the first "
-                        "time you pick ANALOG in the ODJI menu (~30 s).")
+                        "the goggles manually; digital video appears about "
+                        "10 s after they are back up, and analog arms on "
+                        "demand the first time you pick ANALOG (~20-30 s).")
     except Exception as e:
         log("ERROR: %s" % e)
         done(False, "Unexpected error: %s" % e)
