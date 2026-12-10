@@ -311,6 +311,25 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         step(4, "ok", "ODJI menu live")
         log("ODJI UI running.")
 
+        # VIDEO RE-INIT (G3, 2026-12-10): killing a UI that was actively
+        # streaming digital video leaves the media service streaming to the
+        # dead instance's channel -- the relaunched UI renders OSD but the
+        # video area stays black until a reboot (live observation right after
+        # a reinstall). Re-init the modem the same way the bring-up rollback
+        # does: gpio0 pulse to BootROM, stock agent re-init. The RF link
+        # re-establishes against the NEW UI, so digital video returns
+        # immediately. Cost: the modem is unhooked, so analog capability
+        # returns on the next boot when bring-up runs again -- acceptable,
+        # because a reboot is what the old flow required anyway.
+        step(4, "run", "Re-initializing the video path (~15 s)...")
+        _sh(adb,
+            "echo 0 > /sys/class/gpio/gpio0/value 2>/dev/null; "
+            "usleep 20000; echo 1 > /sys/class/gpio/gpio0/value 2>/dev/null; "
+            "setprop dji.sdrs_agent_service 0 2>/dev/null; sleep 1; "
+            "setprop dji.sdrs_agent_service 1 2>/dev/null; sleep 12; true")
+        step(4, "ok", "Video path re-initialized (digital live; analog returns "
+                      "after the next power cycle)")
+
         step(5, "run", "Arming boot persistence...")
         _sh(adb, "mkdir -p /cache/upgrade_test")
         armed = (_sh(adb, "[ -f /cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_"
