@@ -316,31 +316,6 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         step(4, "ok", "ODJI menu live")
         log("ODJI UI running.")
 
-        # VIDEO RE-INIT (G3, 2026-12-10): killing a UI that was actively
-        # streaming digital video leaves the media service streaming to the
-        # dead instance's channel -- the relaunched UI renders OSD but the
-        # video area stays black until a reboot (live observation right after
-        # a reinstall). Re-init the modem the same way the bring-up rollback
-        # does: gpio0 pulse to BootROM, stock agent re-init. The RF link
-        # re-establishes against the NEW UI, so digital video returns
-        # immediately. Cost: the modem is unhooked, so analog capability
-        # returns on the next boot when bring-up runs again -- acceptable,
-        # because a reboot is what the old flow required anyway.
-        step(4, "run", "Re-initializing the video path (~15 s)...")
-        # Kill the SDR daemon BEFORE pulsing the modem to BootROM: a live
-        # daemon re-grabs the Sparrow2 USB/RF path as it re-enumerates and
-        # blocks the stock agent from re-establishing the digital link
-        # (v1.0.14 field report: black video + OSD only after install).
-        # Same lesson as the bring-up rollback path (v1.0.8).
-        _sh(adb, "pkill -x s2_sdr_daemon 2>/dev/null; sleep 1; true")
-        _sh(adb,
-            "echo 0 > /sys/class/gpio/gpio0/value 2>/dev/null; "
-            "usleep 20000; echo 1 > /sys/class/gpio/gpio0/value 2>/dev/null; "
-            "setprop dji.sdrs_agent_service 0 2>/dev/null; sleep 1; "
-            "setprop dji.sdrs_agent_service 1 2>/dev/null; sleep 12; true")
-        step(4, "ok", "Video path re-initialized (digital live; analog returns "
-                      "after the next power cycle)")
-
         step(5, "run", "Arming boot persistence...")
         _sh(adb, "mkdir -p /cache/upgrade_test")
         armed = (_sh(adb, "[ -f /cache/upgrade_test/UP_INFO_BLK_UP_TEST_SAVED_"
@@ -371,10 +346,10 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         step(6, "run", "Verifying...")
         time.sleep(3)
         st = device_state(adb)
-        # After install the menu stays CLOSED (BACK long-press opens it) and
-        # the SDR daemon is intentionally not running: the video re-init
-        # pulsed the modem back to stock, so the analog hook re-arms at the
-        # next boot. Verify the modded UI only.
+        # Menu stays CLOSED after install (BACK long-press opens it). The
+        # daemon may still be running from step 3's bring-up; it dies with
+        # the reboot below, which re-arms everything through the proven boot
+        # path. Verify the modded UI only.
         _sh(adb, "rm -f %s/analog-on" % ON_DEVICE_DIR)
         if not st["ui"]:
             step(6, "fail", "Verify failed")
@@ -382,10 +357,32 @@ def install(adb, log, step, done, force=False, persist_sh=None):
                        "(ui=%s). Check the log." % (st["ui"] or "none"))
             return
         step(6, "ok", "ODJI UI verified")
-        done(True, "Analog FPV + ODJI menu installed. Digital video is live "
-                   "now (feed + OSD). The analog hook re-arms itself at the "
-                   "next boot - after that, BACK long-press opens the ODJI "
-                   "menu and switches modes any time. No PC needed.")
+
+        # REBOOT (v1.0.17) -- the field-verified exit from the stuck video
+        # path. Install-time dmesg showed the old re-init's gpio0 writes
+        # never re-enumerated the USB modem (it stayed 2ca3:1020/hooked);
+        # the block only killed the daemon and restarted the stock agent,
+        # and the UI's VideoReceiver stayed on "mdc:connecting" while the
+        # radio link was up (SDR[1], quality 5). Whatever is stuck sits
+        # below the restartable processes (hooked-modem video path,
+        # mid-session agent restart, dji_sys). A cold boot resets all of
+        # them, and the boot path (UI swap ~25 s -> bring-up ~55 s) is the
+        # only ordering that has ever produced working video. `adb reboot`
+        # is a protocol-level command -- no root, no shell involved.
+        step(7, "run", "Rebooting the goggles...")
+        log("Triggering reboot; the boot chain re-arms UI + hook cleanly.")
+        try:
+            subprocess.run([adb, "reboot"], capture_output=True, timeout=15)
+        except Exception:
+            pass
+        step(7, "ok", "Reboot command sent")
+        done(True, "Analog FPV + ODJI menu installed - the goggles are "
+                   "rebooting now. Wait ~2 minutes (UI swap ~25 s, analog "
+                   "hook bring-up ~55 s + ~60 s), then connect the drone: "
+                   "digital video should be live. BACK long-press opens the "
+                   "ODJI menu; switch modes there any time. If the goggles "
+                   "do not come back on their own, power-cycle them. No PC "
+                   "needed after this.")
     except Exception as e:
         log("ERROR: %s" % e)
         done(False, "Unexpected error: %s" % e)
