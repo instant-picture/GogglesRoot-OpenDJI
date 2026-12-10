@@ -44,10 +44,36 @@ cleanup() {
   [ -n "$CATPID" ] && kill "$CATPID" 2>/dev/null
 }
 
+# gpio0 reset pulse -> BootROM. Defined up here (before fail) so the failure
+# rollback can reuse it. Ported verbatim from the hardened v1.0.5+ bring-up.
+gpio_pulse() {
+  echo 0 > /sys/class/gpio/gpio0/value 2>/dev/null || {
+    echo 0 > /sys/class/gpio/gpio0/export 2>/dev/null
+    echo out > /sys/class/gpio/gpio0/direction 2>/dev/null
+    echo 0 > /sys/class/gpio/gpio0/value 2>/dev/null
+  }
+  usleep 20000
+  echo 1 > /sys/class/gpio/gpio0/value
+}
+
 fail() {
   log "FAIL: $1"
   cleanup
+  # ROLLBACK (v1.0.5+ hardening): a failed bring-up used to leave the modem
+  # half-initialized -- control link up (drone "connects", OSD flows) but the
+  # video demodulator never configured, so the picture stayed black until the
+  # next power cycle and analog never came back on its own. Recover the modem
+  # the way a stock boot does: gpio0 pulse back to BootROM, then let the STOCK
+  # agent re-init it (12 s).
+  log "rollback: gpio0 pulse -> BootROM, stock agent re-init"
+  gpio_pulse 2>/dev/null || log "rollback: gpio pulse failed (modem may still be in prior state)"
   setprop dji.sdrs_agent_service 1 2>/dev/null
+  sleep 12
+  # SELF-HEAL: skip bring-up on the next boot so the user always gets one clean
+  # stock boot after a failure. The boot script consumes (self-clears) the flag,
+  # so the boot after that retries bring-up automatically -- no PC needed.
+  touch "$ODJI/bringup-skip" 2>/dev/null
+  log "rollback done; bringup-skip set (next boot = clean stock)"
   rm -f "$PIDF"
   exit 1
 }
@@ -93,13 +119,24 @@ if [ "$svc" != "stopped" ] && [ -n "$svc" ]; then
 fi
 
 # ---------- phase 1: gpio0 reset pulse -> BootROM ----------
-echo 0 > /sys/class/gpio/gpio0/value 2>/dev/null || {
-  echo 0 > /sys/class/gpio/export 2>/dev/null
-  echo out > /sys/class/gpio/gpio0/direction 2>/dev/null
-  echo 0 > /sys/class/gpio/gpio0/value 2>/dev/null
-}
-usleep 20000
-echo 1 > /sys/class/gpio/gpio0/value || fail "gpio0 pulse failed"
+# RACE (v1.0.5+ hardening): the stock SDR agent can still be releasing the
+# modem/gpio when we get here (init stop is async; on one boot the export came
+# back busy and the whole bring-up died with rc=1, leaving analog dead until a
+# PC reinstall). Retry the quiesce+pulse cycle; the agent stop is repeated
+# between attempts. gpio_pulse() is defined near the top (before fail()).
+gi=0
+gpio_ok=0
+while [ $gi -lt 8 ]; do
+  if gpio_pulse; then gpio_ok=1; break; fi
+  gi=$((gi+1))
+  log "warn: gpio0 pulse attempt $gi failed (agent race?); re-stopping agent and retrying"
+  pkill -x s2_sdr_daemon 2>/dev/null
+  setprop dji.sdrs_agent_service 0
+  sleep 3
+  setprop dji.sdrs_agent_service 0
+  sleep 2
+done
+[ "$gpio_ok" = "1" ] || fail "gpio0 pulse failed after 8 attempts (agent never released gpio0/modem)"
 
 # ---------- phase 2: BootROM brload, then LK fastboot node ----------
 find_node() {
