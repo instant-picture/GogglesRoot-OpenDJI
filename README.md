@@ -14,7 +14,7 @@ Same double-click experience as [OpenGoggles](https://github.com/morrob955/OpenG
 | **Install Analog FPV + ODJI Menu** | Pushes the OpenDJI analog runtime (M7 hook, SDR daemon, tools), runs on-device modem bring-up, installs the ODJI menu mods, restarts the UI under the mod loader, arms boot autostart. |
 | **Unroot / Restore Stock** | Stops analog, deletes every file the installers wrote, restores stock UI, disarms the boot trigger, verifies stock state. Power-cycle once afterwards. |
 
-After installing, no PC is needed: every power cycle the goggles re-hook their own modem and restore the menu automatically.
+After installing, no PC is needed: every power cycle the goggles re-hook their own modem and restore the menu automatically. Boot behavior is **digital-first**: digital video and OSD come up on every boot, and analog is strictly on demand — the analog canvas can never cover your live digital feed, and a failed modem bring-up rolls itself back so digital always works (worst case: one skipped boot, analog retries automatically on the boot after).
 
 ## Requirements
 
@@ -48,9 +48,12 @@ After installing, no PC is needed: every power cycle the goggles re-hook their o
 
 ### Analog FPV (about 5 minutes)
 
-11. Goggles still plugged in, click **Install Analog FPV + ODJI Menu**. This pushes the runtime, brings up the modem hook (~1 min), swaps the UI under the mod loader and arms boot autostart.
+11. Goggles still plugged in, click **Install Analog FPV + ODJI Menu**. This pushes the runtime, brings up the modem hook (~1 min), swaps the UI under the mod loader and arms boot autostart. At the end the video path is re-initialized (~15 s) so **digital video works right away** — no power cycle needed to keep flying digital.
 12. Wait for **"Analog FPV + ODJI menu installed and running"**. The **ODJI** row now appears in the goggles' sidebar menu — channel grid (11 bands × 8 channels + free-frequency editor), radio/antenna routes, picture, DVR, live stats and themes.
-13. Power-cycle the goggles once to confirm the boot hook re-arms itself. From then on, no PC needed. Do not power-cycle within ~8 seconds of boot (the re-arm writes its trigger in that window).
+
+> **Important — analog needs one reboot after installing.** The install's final step unhooks the modem to restore your digital video, so the analog receiver is **not yet active** in the same session: the ODJI menu opens, but it will not tune anything until you power-cycle the goggles once. After that first reboot, analog works normally for the rest of the session.
+
+13. Power-cycle the goggles once. This activates analog **and** confirms the boot hook re-arms itself. From then on, no PC needed: boots come up digital-first, and analog is entered on demand via the **ODJI** sidebar row or a long-press **BACK** — exiting the analog menu restores digital. Do not power-cycle within ~8 seconds of boot (the re-arm writes its trigger in that window).
 
 ### Uninstall
 
