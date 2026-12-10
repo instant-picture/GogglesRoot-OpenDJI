@@ -100,7 +100,12 @@ touch /cache/upgrade_test/persist_proof_ok
     echo "mod_ui_failed_boot_${BOOT} fallback stock" >> $PLOG
     setsid /system/bin/dji_glasses -g -f >> /cache/upgrade_test/stock-ui.log 2>&1 < /dev/null &
   else
-    touch $ODJI/analog-on
+    # NOTE: analog-on is deliberately NOT touched here. The analog-menu
+    # composites its full-screen canvas whenever analog-on exists, so an
+    # unconditional boot-time touch made the modded UI cover live DIGITAL
+    # video with the no-signal analog canvas (live G3 report 2026-12-10).
+    # analog-on is now only created on demand: ODJI sidebar row -> menu.cmd
+    # "analog"/"open" (daemon touches it) or long-press BACK (sdr-view).
     echo "mod_ui_up_boot_${BOOT}" >> $PLOG
   fi
 ) &

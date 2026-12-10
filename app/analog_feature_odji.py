@@ -346,7 +346,9 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         step(6, "run", "Verifying...")
         time.sleep(3)
         st = device_state(adb)
-        _sh(adb, "touch %s/analog-on" % ON_DEVICE_DIR)
+        # analog-on is intentionally NOT created here: it switches the UI to
+        # the analog canvas, which would cover live digital video. The user
+        # enters analog on demand (ODJI sidebar row or long-press BACK).
         if not st["daemon"] or not st["ui"]:
             step(6, "fail", "Verify failed")
             done(False, "Analog installed but verification failed "
