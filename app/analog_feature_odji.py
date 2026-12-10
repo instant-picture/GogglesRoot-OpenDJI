@@ -254,34 +254,14 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         step(2, "ok", "Runtime installed")
         log("Analog runtime + mods pushed.")
 
-        step(3, "run", "Bringing up the Sparrow2 hook (~1 min)...")
-        st = device_state(adb)
-        if st["daemon"] and not force:
-            step(3, "ok", "Hook already up (daemon running)")
-            log("Sparrow2 hook already up (daemon pid %s) - skipping bring-up."
-                % st["daemon"])
-        else:
-            log("Running on-device bring-up (gpio reset + modem re-flash)...")
-            try:
-                r = subprocess.run(
-                    [adb, "shell",
-                     "/system/bin/sh %s/bringup_on.sh" % ON_DEVICE_DIR],
-                    capture_output=True, text=True, timeout=420)
-            except Exception as e:
-                r = None
-                log("bringup exception: %s" % e)
-            tail = _sh(adb, "tail -n 8 %s/bringup-on.log" % ON_DEVICE_DIR)
-            for line in tail.splitlines():
-                if line.strip():
-                    log("  bringup: " + line.strip())
-            ok = r is not None and r.returncode == 0 and "bring-up OK" in tail
-            if not ok:
-                step(3, "fail", "Bring-up failed")
-                done(False, "Modem bring-up failed. The goggles are safe: a "
-                            "power cycle restores stock. See the log above.")
-                return
-            step(3, "ok", "Hook up")
-            log("Bring-up OK; daemon + tune queued by bringup_on.sh.")
+        # (v1.0.18: no install-time bring-up. The installer does NOT touch
+        # the modem at all - the boot chain hooks it at every power cycle,
+        # and hooking here was wasted work the next reboot threw away.
+        # Staying modem-free also keeps the install clear of the stuck
+        # video path (VideoReceiver "mdc:connecting" with the radio up)
+        # that hooked-modem + mid-session agent restarts produce. Digital
+        # video runs on the stock modem immediately; analog arms itself
+        # at the next power cycle.)
 
         step(4, "run", "Installing ODJI UI + restarting...")
         log("Restarting the stock UI under the mod loader...")
@@ -346,10 +326,9 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         step(6, "run", "Verifying...")
         time.sleep(3)
         st = device_state(adb)
-        # Menu stays CLOSED after install (BACK long-press opens it). The
-        # daemon may still be running from step 3's bring-up; it dies with
-        # the reboot below, which re-arms everything through the proven boot
-        # path. Verify the modded UI only.
+        # Menu stays CLOSED after install (BACK long-press opens it). A
+        # daemon from a previous boot may still be running - harmless, the
+        # installer never touches the modem. Verify the modded UI only.
         _sh(adb, "rm -f %s/analog-on" % ON_DEVICE_DIR)
         if not st["ui"]:
             step(6, "fail", "Verify failed")
@@ -357,32 +336,14 @@ def install(adb, log, step, done, force=False, persist_sh=None):
                        "(ui=%s). Check the log." % (st["ui"] or "none"))
             return
         step(6, "ok", "ODJI UI verified")
-
-        # REBOOT (v1.0.17) -- the field-verified exit from the stuck video
-        # path. Install-time dmesg showed the old re-init's gpio0 writes
-        # never re-enumerated the USB modem (it stayed 2ca3:1020/hooked);
-        # the block only killed the daemon and restarted the stock agent,
-        # and the UI's VideoReceiver stayed on "mdc:connecting" while the
-        # radio link was up (SDR[1], quality 5). Whatever is stuck sits
-        # below the restartable processes (hooked-modem video path,
-        # mid-session agent restart, dji_sys). A cold boot resets all of
-        # them, and the boot path (UI swap ~25 s -> bring-up ~55 s) is the
-        # only ordering that has ever produced working video. `adb reboot`
-        # is a protocol-level command -- no root, no shell involved.
-        step(7, "run", "Rebooting the goggles...")
-        log("Triggering reboot; the boot chain re-arms UI + hook cleanly.")
-        try:
-            subprocess.run([adb, "reboot"], capture_output=True, timeout=15)
-        except Exception:
-            pass
-        step(7, "ok", "Reboot command sent")
-        done(True, "Analog FPV + ODJI menu installed - the goggles are "
-                   "rebooting now. Wait ~2 minutes (UI swap ~25 s, analog "
-                   "hook bring-up ~55 s + ~60 s), then connect the drone: "
-                   "digital video should be live. BACK long-press opens the "
-                   "ODJI menu; switch modes there any time. If the goggles "
-                   "do not come back on their own, power-cycle them. No PC "
-                   "needed after this.")
+        done(True, "Analog FPV + ODJI menu installed - no reboot needed. "
+                   "Digital video runs on the stock modem right away (if a "
+                   "drone was connected and streaming, reconnect it - the "
+                   "UI swap drops the link). ANALOG arms itself at the next "
+                   "power cycle: switch the goggles off and on whenever you "
+                   "want it (~2 min to re-hook, then it stays armed for "
+                   "every boot). BACK long-press opens the ODJI menu; "
+                   "switch modes there. No PC needed after this.")
     except Exception as e:
         log("ERROR: %s" % e)
         done(False, "Unexpected error: %s" % e)

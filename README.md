@@ -11,7 +11,7 @@ Same double-click experience as [OpenGoggles](https://github.com/morrob955/OpenG
 | Button | Effect |
 |---|---|
 | **Root Goggles** | Session ADB root over DJI's DUML diagnostic protocol, SELinux permissive (guarded devmem), deploys a boot payload into the stock `upgrade_test` saved-command path, arms the self-rearming boot trigger, reboots and verifies. |
-| **Install Analog FPV + ODJI Menu** | Pushes the OpenDJI analog runtime (M7 hook, SDR daemon, tools), runs on-device modem bring-up, installs the ODJI menu mods, restarts the UI under the mod loader, arms boot autostart. |
+| **Install Analog FPV + ODJI Menu** | Pushes the OpenDJI analog runtime (M7 hook, SDR daemon, tools), installs the ODJI menu mods, restarts the UI under the mod loader, arms boot autostart. The modem is NOT touched — no reboot, no waiting; analog arms at the next power cycle. |
 | **Unroot / Restore Stock** | Stops analog, deletes every file the installers wrote, restores stock UI, disarms the boot trigger, verifies stock state. Power-cycle once afterwards. |
 
 After installing, no PC is needed: every power cycle the goggles re-hook their own modem and restore the menu automatically.
@@ -46,11 +46,11 @@ After installing, no PC is needed: every power cycle the goggles re-hook their o
 9. Plug the goggles in via USB (data cable, direct port — no hub) and power them on at the home screen. The status dot turns green **"Ready to root"**.
 10. Click **Root Goggles**. The goggles reboot once; the installer verifies the payload ran and re-armed. Wait for **"Persistent root installed and verified"**.
 
-### Analog FPV (about 5 minutes)
+### Analog FPV (about 1 minute)
 
-11. Goggles still plugged in, click **Install Analog FPV + ODJI Menu**. This pushes the runtime, brings up the modem hook (~1 min), swaps the UI under the mod loader and arms boot autostart.
-12. Wait for **"Analog FPV + ODJI menu installed and running"**. The **ODJI** row now appears in the goggles' sidebar menu — channel grid (11 bands × 8 channels + free-frequency editor), radio/antenna routes, picture, DVR, live stats and themes.
-13. Power-cycle the goggles once to confirm the boot hook re-arms itself. From then on, no PC needed. Do not power-cycle within ~8 seconds of boot (the re-arm writes its trigger in that window).
+11. Goggles still plugged in, click **Install Analog FPV + ODJI Menu**. This pushes the runtime, swaps the UI under the mod loader and arms boot autostart. The modem is NOT touched and there is no reboot — digital video keeps working immediately.
+12. Wait for **"Analog FPV + ODJI menu installed"**. The **ODJI** row now appears in the goggles' sidebar menu — channel grid (11 bands × 8 channels + free-frequency editor), radio/antenna routes, picture, DVR, live stats and themes.
+13. When you want **analog**, power-cycle the goggles once (~2 min to re-hook the modem; the boot chain does it, then re-arms it at every power cycle from then on). No PC needed either way. Do not power-cycle within ~8 seconds of boot (the re-arm writes its trigger in that window).
 
 ### Uninstall
 
@@ -75,8 +75,8 @@ The goggles accepted the enable command and switched modes, but adb wasn't visib
 **"FIRMWARE: goggles are on build …"**
 Wrong build for this package. This bundle's hook targets build 32055 (fw v01.00.1400). Update or downgrade with DJI Assistant 2 — or if you are on 1600 and want to stay, use the [OpenGoggles](https://github.com/morrob955/OpenGoggles) package instead, whose hook targets 38460.
 
-**Analog install fails at modem bring-up**
-Safe by design: the modem staging is RAM-volatile. Power-cycle the goggles — they return to stock — then retry.
+**Analog bring-up fails at boot**
+Safe by design: the modem staging is RAM-volatile — a power cycle returns to stock. The failure sets a self-consuming skip flag: the next boot runs clean stock (digital video guaranteed), and the boot after that retries bring-up automatically — no PC needed.
 
 **Mod UI fails to start / black screen after UI swap**
 `persist.sh` automatically falls back to the stock UI 10 seconds after boot. Power-cycle, then re-run the install, or Unroot.
