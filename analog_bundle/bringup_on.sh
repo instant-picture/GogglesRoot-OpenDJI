@@ -56,7 +56,7 @@ fail() {
 [ "$(getprop ro.product.device)" = "e3t_zv902" ] || fail "product $(getprop ro.product.device) != e3t_zv902"
 # Firmware gate: OpenDJI hook is built for v01.00.1400 (build 32055).
 FW=$(getprop ro.build.version.incremental)
-[ "$FW" = "32055" ] || fail "firmware build $FW != 38460 (v01.00.1600); update with DJI Assistant 2 first"
+[ "$FW" = "32055" ] || fail "firmware build $FW != 32055 (v01.00.1400); update with DJI Assistant 2 first"
 [ -x "$DIE" ]  || fail "$DIE missing (push tools once from PC: go_analog.sh)"
 [ -x "$CTL" ]  || fail "$CTL missing"
 [ -f "$HOOK" ] || fail "$HOOK missing"

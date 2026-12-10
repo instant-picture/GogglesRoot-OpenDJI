@@ -76,7 +76,7 @@ touch /cache/upgrade_test/persist_proof_ok
 (
   sleep 25
   ODJI=/data/local/tmp/odji
-  [ -f "$ODJI/mods/mod_opengoggles.so" ] || exit 0
+  [ -f "$ODJI/mods/mod_analog_menu.so" ] || exit 0
   i=0; while ! pidof dji_glasses >/dev/null && [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done
   pidof dji_glasses >/dev/null || exit 0
   setprop dji.glasses_service 0
