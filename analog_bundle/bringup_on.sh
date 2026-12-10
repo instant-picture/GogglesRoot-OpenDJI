@@ -93,13 +93,32 @@ if [ "$svc" != "stopped" ] && [ -n "$svc" ]; then
 fi
 
 # ---------- phase 1: gpio0 reset pulse -> BootROM ----------
-echo 0 > /sys/class/gpio/gpio0/value 2>/dev/null || {
-  echo 0 > /sys/class/gpio/export 2>/dev/null
-  echo out > /sys/class/gpio/gpio0/direction 2>/dev/null
-  echo 0 > /sys/class/gpio/gpio0/value 2>/dev/null
+# RACE (G3, live 2026-12-10): the stock SDR agent can still be releasing the
+# modem/gpio when we get here (init stop is async; on one boot the export
+# came back busy and the whole bring-up died with rc=1). Retry the
+# quiesce+pulse cycle; the agent stop is repeated between attempts.
+gpio_pulse() {
+  echo 0 > /sys/class/gpio/gpio0/value 2>/dev/null || {
+    echo 0 > /sys/class/gpio/export 2>/dev/null
+    echo out > /sys/class/gpio/gpio0/direction 2>/dev/null
+    echo 0 > /sys/class/gpio/gpio0/value 2>/dev/null
+  }
+  usleep 20000
+  echo 1 > /sys/class/gpio/gpio0/value
 }
-usleep 20000
-echo 1 > /sys/class/gpio/gpio0/value || fail "gpio0 pulse failed"
+gi=0
+gpio_ok=0
+while [ $gi -lt 4 ]; do
+  if gpio_pulse; then gpio_ok=1; break; fi
+  gi=$((gi+1))
+  log "warn: gpio0 pulse attempt $gi failed (agent race?); re-stopping agent and retrying"
+  pkill -x s2_sdr_daemon 2>/dev/null
+  setprop dji.sdrs_agent_service 0
+  sleep 2
+  setprop dji.sdrs_agent_service 0
+  sleep 1
+done
+[ "$gpio_ok" = "1" ] || fail "gpio0 pulse failed after 4 attempts (agent never released gpio0/modem)"
 
 # ---------- phase 2: BootROM brload, then LK fastboot node ----------
 find_node() {

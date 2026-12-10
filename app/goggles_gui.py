@@ -76,9 +76,18 @@ touch /cache/upgrade_test/persist_proof_ok
 (
   sleep 25
   ODJI=/data/local/tmp/odji
-  [ -f "$ODJI/mods/mod_analog_menu.so" ] || exit 0
+  PLOG=/cache/upgrade_test/persist.log
+  if [ -f "$ODJI/mods/mod_analog_menu.so" ]; then
+    echo "swap_gate_ok_boot_${BOOT}" >> $PLOG
+  else
+    echo "swap_gate_fail_boot_${BOOT}: no mod_analog_menu.so" >> $PLOG
+    exit 0
+  fi
   i=0; while ! pidof dji_glasses >/dev/null && [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done
-  pidof dji_glasses >/dev/null || exit 0
+  if ! pidof dji_glasses >/dev/null; then
+    echo "swap_nowait_boot_${BOOT}: stock UI never came up" >> $PLOG
+    exit 0
+  fi
   setprop dji.glasses_service 0
   kill $(pidof dji_glasses) 2>/dev/null
   i=0; while pidof dji_glasses >/dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
@@ -88,11 +97,11 @@ touch /cache/upgrade_test/persist_proof_ok
   ODJI_MODS_DIR=$ODJI/mods LD_PRELOAD=$ODJI/libodji_loader.so:$ODJI/mods/mod_display_hook.so:$ODJI/mods/mod_input_guard.so setsid /system/bin/dji_glasses -g -f >> $ODJI/odji-ui.log 2>&1 < /dev/null &
   sleep 10
   if ! pidof dji_glasses >/dev/null; then
-    echo "mod_ui_failed_boot_${BOOT} fallback stock" >> /cache/upgrade_test/persist.log
+    echo "mod_ui_failed_boot_${BOOT} fallback stock" >> $PLOG
     setsid /system/bin/dji_glasses -g -f >> /cache/upgrade_test/stock-ui.log 2>&1 < /dev/null &
   else
     touch $ODJI/analog-on
-    echo "mod_ui_up_boot_${BOOT}" >> /cache/upgrade_test/persist.log
+    echo "mod_ui_up_boot_${BOOT}" >> $PLOG
   fi
 ) &
 
