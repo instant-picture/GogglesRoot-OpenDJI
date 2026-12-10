@@ -83,6 +83,15 @@ touch /cache/upgrade_test/persist_proof_ok
   kill $(pidof dji_glasses) 2>/dev/null
   i=0; while pidof dji_glasses >/dev/null && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done
   pidof dji_glasses >/dev/null && { kill -9 $(pidof dji_glasses); sleep 1; }
+  # Fresh start every boot (v1.0.16): delete the previous session's stale
+  # spectrum canvas so mod_sdr_view cannot blit a frozen frame when the mod
+  # UI launches, and reset the persisted mode so the menu row matches the
+  # digital boot even if bring-up later fails or is skipped. Analog is
+  # on-demand via the menu.
+  rm -f $ODJI/analog-on $ODJI/sdr-canvas.bin
+  if [ -f "$ODJI/analog.conf" ]; then
+    sed -i 's/^mode=.*/mode=0/' "$ODJI/analog.conf" 2>/dev/null
+  fi
   # Env assignments BEFORE setsid: toybox setsid execs its first arg as the
   # program, so a trailing VAR=value would be exec'd as a filename.
   ODJI_MODS_DIR=$ODJI/mods LD_PRELOAD=$ODJI/libodji_loader.so:$ODJI/mods/mod_display_hook.so:$ODJI/mods/mod_input_guard.so setsid /system/bin/dji_glasses -g -f >> $ODJI/odji-ui.log 2>&1 < /dev/null &

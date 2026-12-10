@@ -327,6 +327,10 @@ if [ -x "$DAEMON" ]; then
     mv "$ODJI/analog.cmd" "$ODJI/analog.cmd.$(date +%Y%m%d-%H%M%S)"
   fi
   touch "$ODJI/analog.cmd"
+  # Delete the stale spectrum canvas before starting the daemon (matches
+  # upstream odji_analog_start.sh): sdr-view must never blit a frame from a
+  # previous session.
+  rm -f "$ODJI/sdr-canvas.bin"
   setsid "$DAEMON" --daemon > "$ODJI/sdr-daemon.log" 2>&1 < /dev/null &
   sleep 3
   {
@@ -343,12 +347,9 @@ else
   log "warn: $DAEMON missing; hook is up but no daemon/tune (PC go_analog.sh for full stack)"
 fi
 rm -f "$ODJI/analog-on" 2>/dev/null
-# The menu must SHOW DIGITAL at boot to match the daemon (analog is
-# on-demand via the menu): reset the persisted mode field but keep the
-# band/channel choices.
-if [ -f "$ODJI/analog.conf" ]; then
-  sed -i 's/^mode=.*/mode=0/' "$ODJI/analog.conf" 2>/dev/null
-fi
+# (v1.0.16: the analog.conf mode=0 reset moved to persist.sh block 3, so it
+# runs on EVERY boot -- including failed bring-up, bringup-skip, and boots
+# with hook-autostart removed.)
 rm -f "$PIDF"
 log "=== bring-up OK ==="
 exit 0

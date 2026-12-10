@@ -289,6 +289,11 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         # the very next boot instead of waiting one clean stock boot to consume
         # it. (The flag self-consumes anyway; this just makes it immediate.)
         _sh(adb, "rm -f %s/bringup-skip" % ON_DEVICE_DIR)
+        # Same fresh-start rule as persist.sh block 3: drop the stale
+        # spectrum canvas + menu flag before relaunching the mod UI so
+        # sdr-view cannot blit a frozen frame from the previous session.
+        _sh(adb, "rm -f %s/analog-on %s/sdr-canvas.bin"
+                 % (ON_DEVICE_DIR, ON_DEVICE_DIR))
         _sh(adb, "pid=$(pidof dji_glasses); setprop dji.glasses_service 0; "
                  "[ -n \"$pid\" ] && kill $pid; "
                  "i=0; while pidof dji_glasses >/dev/null && [ $i -lt 50 ]; "
