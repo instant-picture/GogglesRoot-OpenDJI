@@ -299,7 +299,13 @@ if [ "$ping_ok" -ne 1 ]; then
 fi
 log "POST ping OK: $(tr '\n' ' ' < "$ODJI/ping_post.txt")"
 
-# ---------- phase 9: daemon restart + tune (mirrors go_analog.sh 4+6) ----------
+# ---------- phase 9: daemon restart (DIGITAL at boot) ----------
+# Boot policy (live G3, 2026-12-10): the modem comes up DIGITAL so the stock
+# digital VTX link always works. The earlier autostart tuned ANALOG D7 at
+# every boot, leaving the modem on 5.8 GHz analog: digital drones would not
+# connect until Digital was re-applied in the ODJI menu. Analog is entered
+# strictly on demand (ODJI sidebar row -> analog/open, or long-press BACK),
+# which sends its own set-mode analog + tune.
 if [ -x "$DAEMON" ]; then
   pkill -x s2_sdr_daemon 2>/dev/null
   i=0
@@ -313,21 +319,18 @@ if [ -x "$DAEMON" ]; then
   sleep 3
   {
     printf 'set-amask 0x04\n'
-    printf 'set-mode analog band D ch 7 freq 5584\n'
-    printf 'set-nosig 1\n'
+    printf 'set-mode digital\n'
+    printf 'set-presend 1\n'
+    printf 'set-sleep 0\n'
+    printf 'set-window 30\n'
+    printf 'set-workers 2\n'
+    printf 'set-gate 0\n'
   } >> "$ODJI/analog.cmd"
-  sleep 3
-  echo 'set-demod radio' >> "$ODJI/analog.cmd"; sleep 1
-  for c in "set-presend 1" "set-sleep 0" "set-window 30" "set-workers 2" "set-gate 0"; do
-    echo "$c" >> "$ODJI/analog.cmd"
-    sleep 1
-  done
-  echo 'set-amask 0x04' >> "$ODJI/analog.cmd"
-  log "daemon restarted + tuned (ANT2 D7 5584)"
+  log "daemon restarted in DIGITAL (analog on demand via ODJI row / BACK)"
 else
-  log "warn: $DAEMON missing; hook is up but no daemon/tune (PC go_analog.sh for full stack)"
+  log "warn: $DAEMON missing; hook is up but no daemon (PC go_analog.sh for full stack)"
 fi
-touch "$ODJI/analog-on" 2>/dev/null
+rm -f "$ODJI/analog-on" 2>/dev/null
 rm -f "$PIDF"
 log "=== bring-up OK ==="
 exit 0
