@@ -11,10 +11,10 @@ Same double-click experience as [OpenGoggles](https://github.com/morrob955/OpenG
 | Button | Effect |
 |---|---|
 | **Root Goggles** | Session ADB root over DJI's DUML diagnostic protocol, SELinux permissive (guarded devmem), deploys a boot payload into the stock `upgrade_test` saved-command path, arms the self-rearming boot trigger, reboots and verifies. |
-| **Install Analog FPV + ODJI Menu** | Pushes the OpenDJI analog runtime (M7 hook, SDR daemon, tools), installs the ODJI menu mods, restarts the UI under the mod loader, arms boot autostart, then reboots the goggles once. The installer does NOT touch the modem — the boot chain hooks it during the reboot. |
+| **Install Analog FPV + ODJI Menu** | Pushes the OpenDJI analog runtime (M7 hook, SDR daemon, tools), installs the ODJI menu mods, restarts the UI under the mod loader, arms boot autostart, then reboots the goggles once. The installer does NOT touch the modem — after the reboot, analog hooks itself the first time you pick ANALOG (on demand; nothing hooks at boot). |
 | **Unroot / Restore Stock** | Stops analog, deletes every file the installers wrote, restores stock UI, disarms the boot trigger, verifies stock state. Power-cycle once afterwards. |
 
-After installing, no PC is needed: every power cycle the goggles re-hook their own modem and restore the menu automatically.
+After installing, no PC is needed: every power cycle restores the menu automatically, and the analog hook arms itself the first time you pick ANALOG.
 
 ## Requirements
 
@@ -48,9 +48,9 @@ After installing, no PC is needed: every power cycle the goggles re-hook their o
 
 ### Analog FPV (install ~1 minute + reboot)
 
-11. Goggles still plugged in, click **Install Analog FPV + ODJI Menu**. This pushes the runtime, swaps the UI under the mod loader, arms boot autostart and reboots the goggles once. The modem is NOT touched during install — the reboot is what arms the analog hook.
+11. Goggles still plugged in, click **Install Analog FPV + ODJI Menu**. This pushes the runtime, swaps the UI under the mod loader, arms boot autostart and reboots the goggles once. The modem is NOT touched during install — the reboot activates the on-demand analog system (nothing hooks at boot).
 12. Wait for **"Analog FPV + ODJI menu installed"**. The **ODJI** row now appears in the goggles' sidebar menu — channel grid (11 bands × 8 channels + free-frequency editor), radio/antenna routes, picture, DVR, live stats and themes.
-13. After the goggles restart, **digital works right away** — connect the drone whenever you like. **Analog is on demand:** the first time you pick ANALOG in the ODJI menu (BACK long-press) after a power cycle, the goggles hook the modem (~30 s; a connected drone drops during that time). After that, DIGITAL/ANALOG switches are instant until the next power cycle. To restore the old hook-at-every-boot behaviour, `adb shell touch /data/local/tmp/odji/hook-on-boot`. Do not power-cycle within ~8 seconds of boot (the re-arm writes its trigger in that window).
+13. After the goggles restart, **digital video launches about 30–40 s into boot** — connect the drone whenever you like. **Analog is on demand:** the first time you pick ANALOG in the ODJI menu (BACK long-press) after a power cycle, the goggles hook the modem (~30 s; a connected drone drops during that time). Once the hook is up, the daemon handles mode switches — but note: **the first time you select DIGITAL in a session after a reboot, it takes time before the video launches again**; it is not an instant switch-back. To restore the old hook-at-every-boot behaviour, `adb shell touch /data/local/tmp/odji/hook-on-boot`. Do not power-cycle within ~8 seconds of boot (the re-arm writes its trigger in that window).
 
 ### Uninstall
 
@@ -75,8 +75,8 @@ The goggles accepted the enable command and switched modes, but adb wasn't visib
 **"FIRMWARE: goggles are on build …"**
 Wrong build for this package. This bundle's hook targets build 32055 (fw v01.00.1400). Update or downgrade with DJI Assistant 2 — or if you are on 1600 and want to stay, use the [OpenGoggles](https://github.com/morrob955/OpenGoggles) package instead, whose hook targets 38460.
 
-**Analog bring-up fails at boot**
-Safe by design: the modem staging is RAM-volatile — a power cycle returns to stock. The failure sets a self-consuming skip flag: the next boot runs clean stock (digital video guaranteed), and the boot after that retries bring-up automatically — no PC needed.
+**Analog hook fails (first ANALOG pick)**
+Safe by design: the modem staging is RAM-volatile — a power cycle returns to stock. In on-demand mode a failed hook rolls back to stock digital, the menu shows DIGITAL, and there is NO retry until the next power cycle (a broken hook cannot cycle the modem). The legacy `hook-on-boot` path keeps its self-heal instead: the failure sets a self-consuming skip flag — the next boot runs clean stock (digital video guaranteed), and the boot after that retries automatically. No PC needed either way.
 
 **Mod UI fails to start / black screen after UI swap**
 `persist.sh` automatically falls back to the stock UI 10 seconds after boot. Power-cycle, then re-run the install, or Unroot.

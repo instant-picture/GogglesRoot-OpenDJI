@@ -254,13 +254,13 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         step(2, "ok", "Runtime installed")
         log("Analog runtime + mods pushed.")
 
-        # (v1.0.18/19: no install-time bring-up. The installer does NOT
-        # touch the modem - the boot chain hooks it during the reboot at
-        # the end of this flow, which is the field-proven ordering (UI
-        # swap first, hook second). Hooking mid-install was wasted work:
-        # the install-time hook got thrown away by the reboot, and a
-        # hooked modem + mid-session agent restarts are what produced the
-        # stuck video path ("mdc:connecting" with the radio up).)
+        # (v1.0.18-21: no install-time bring-up. The installer does NOT
+        # touch the modem; the reboot activates the on-demand hook watcher
+        # (persist.sh block 4) - nothing hooks at boot, the first ANALOG
+        # pick in the menu does (~30 s). Hooking mid-install was wasted
+        # work even before v1.0.21, and a hooked modem + mid-session agent
+        # restarts are what produced the stuck video path ("mdc:connecting"
+        # with the radio up).)
 
         step(3, "run", "Installing ODJI UI + restarting...")
         log("Restarting the stock UI under the mod loader...")
@@ -372,14 +372,15 @@ def install(adb, log, step, done, force=False, persist_sh=None):
             step(6, "ok", "Goggles rebooting")
             log("Device dropped off adb - kernel reset confirmed.")
             done(True, "Analog FPV + ODJI menu installed - the goggles are "
-                       "rebooting now. Digital works as soon as they are "
-                       "back up (about 40 s): connect the drone any time. "
+                       "rebooting now. Digital video launches about 30-40 s "
+                       "after they are back up: connect the drone any time. "
                        "Analog is on demand: the first time you pick ANALOG "
                        "in the ODJI menu (BACK long-press) after a power "
                        "cycle, the goggles hook the modem - about 30 s, and "
-                       "a connected drone drops during that time. After "
-                       "that, DIGITAL/ANALOG switches are instant until the "
-                       "next power cycle.")
+                       "a connected drone drops during that time. Note: the "
+                       "first selection of DIGITAL in a session after a "
+                       "reboot takes time before the video launches again - "
+                       "it is not an instant switch.")
         else:
             step(6, "fail", "Reboot did not happen - power-cycle manually")
             log("Device still on adb 15 s after the sysrq trigger - the "
