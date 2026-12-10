@@ -366,20 +366,23 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         step(6, "run", "Verifying...")
         time.sleep(3)
         st = device_state(adb)
-        # analog-on is intentionally NOT created here: it switches the UI to
-        # the analog canvas, which would cover live digital video. The user
-        # enters analog on demand (ODJI sidebar row or long-press BACK).
-        if not st["daemon"] or not st["ui"]:
+        # Post-install the daemon is intentionally NOT running: step 4's video
+        # re-init kills it and unhooks the modem so digital runs on a cleanly
+        # re-initialized stock agent (v1.0.8+). The boot hook restarts the hook
+        # + daemon on the next power cycle. Verify the install artifacts and
+        # the running UI instead of demanding a daemon that by design is dead.
+        if not st["ui"] or not st["mods"] or not st["autostart"]:
             step(6, "fail", "Verify failed")
             done(False, "Analog installed but verification failed "
-                       "(daemon=%s ui=%s). Check the log."
-                       % (st["daemon"] or "none", st["ui"] or "none"))
+                       "(ui=%s mods=%s autostart=%s). Check the log."
+                       % (st["ui"] or "none", "yes" if st["mods"] else "no",
+                          "yes" if st["autostart"] else "no"))
             return
         step(6, "ok", "Analog stack verified")
-        done(True, "Analog FPV + ODJI menu installed and running. "
-                   "The ODJI menu row is injected into the stock sidebar. "
-                   "The boot hook re-arms itself every power cycle - no PC "
-                   "needed after this click.")
+        done(True, "Analog FPV + ODJI menu installed. Digital video is live "
+                   "now; the analog hook + daemon come online after ONE "
+                   "power cycle (boot hook re-arms itself every power cycle "
+                   "- no PC needed after this click).")
     except Exception as e:
         log("ERROR: %s" % e)
         done(False, "Unexpected error: %s" % e)
