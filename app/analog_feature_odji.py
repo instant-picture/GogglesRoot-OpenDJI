@@ -285,6 +285,10 @@ def install(adb, log, step, done, force=False, persist_sh=None):
 
         step(4, "run", "Installing ODJI UI + restarting...")
         log("Restarting the stock UI under the mod loader...")
+        # A deliberate reinstall is user consent: clear the loader crash
+        # guard so repeated test reboots cannot leave mods silently disabled.
+        _sh(adb, "rm -f %s/DISABLED %s/state %s/main.lock"
+                 % (ON_DEVICE_DIR, ON_DEVICE_DIR, ON_DEVICE_DIR))
         _sh(adb, "pid=$(pidof dji_glasses); setprop dji.glasses_service 0; "
                  "[ -n \"$pid\" ] && kill $pid; "
                  "i=0; while pidof dji_glasses >/dev/null && [ $i -lt 50 ]; "
@@ -330,6 +334,11 @@ def install(adb, log, step, done, force=False, persist_sh=None):
                            "failed. Click Root Goggles again.")
                 return
         _sh(adb, "touch %s/hook-autostart" % ON_DEVICE_DIR)
+        # Spectrum overlay off by default: the user asked for a stock-looking
+        # idle screen; analog is entered via the ODJI sidebar row (menu.cmd
+        # "analog"/"open") or long-press BACK. Delete sdr-view-off to get the
+        # idle RF spectrum/waterfall overlay back.
+        _sh(adb, "touch %s/sdr-view-off" % ON_DEVICE_DIR)
         _sh(adb, "sync")
         step(5, "ok", "Boot hook armed")
         log("Boot persistence: persist.sh + hook-autostart marker in place.")
