@@ -317,7 +317,7 @@ if [ "$ping_ok" -ne 1 ]; then
 fi
 log "POST ping OK: $(tr '\n' ' ' < "$ODJI/ping_post.txt")"
 
-# ---------- phase 9: daemon restart + tune (mirrors go_analog.sh 4+6) ----------
+# ---------- phase 9: daemon restart (BOOT DIGITAL; analog on demand via menu) ----------
 if [ -x "$DAEMON" ]; then
   pkill -x s2_sdr_daemon 2>/dev/null
   i=0
@@ -331,21 +331,24 @@ if [ -x "$DAEMON" ]; then
   sleep 3
   {
     printf 'set-amask 0x04\n'
-    printf 'set-mode analog band D ch 7 freq 5584\n'
-    printf 'set-nosig 1\n'
+    printf 'set-mode digital\n'
   } >> "$ODJI/analog.cmd"
-  sleep 3
-  echo 'set-demod radio' >> "$ODJI/analog.cmd"; sleep 1
   for c in "set-presend 1" "set-sleep 0" "set-window 30" "set-workers 2" "set-gate 0"; do
     echo "$c" >> "$ODJI/analog.cmd"
     sleep 1
   done
   echo 'set-amask 0x04' >> "$ODJI/analog.cmd"
-  log "daemon restarted + tuned (ANT2 D7 5584)"
+  log "daemon restarted in DIGITAL (analog is on demand via the ODJI menu)"
 else
   log "warn: $DAEMON missing; hook is up but no daemon/tune (PC go_analog.sh for full stack)"
 fi
-touch "$ODJI/analog-on" 2>/dev/null
+rm -f "$ODJI/analog-on" 2>/dev/null
+# The menu must SHOW DIGITAL at boot to match the daemon (analog is
+# on-demand via the menu): reset the persisted mode field but keep the
+# band/channel choices.
+if [ -f "$ODJI/analog.conf" ]; then
+  sed -i 's/^mode=.*/mode=0/' "$ODJI/analog.conf" 2>/dev/null
+fi
 rm -f "$PIDF"
 log "=== bring-up OK ==="
 exit 0

@@ -322,6 +322,12 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         # returns on the next boot when bring-up runs again -- acceptable,
         # because a reboot is what the old flow required anyway.
         step(4, "run", "Re-initializing the video path (~15 s)...")
+        # Kill the SDR daemon BEFORE pulsing the modem to BootROM: a live
+        # daemon re-grabs the Sparrow2 USB/RF path as it re-enumerates and
+        # blocks the stock agent from re-establishing the digital link
+        # (v1.0.14 field report: black video + OSD only after install).
+        # Same lesson as the bring-up rollback path (v1.0.8).
+        _sh(adb, "pkill -x s2_sdr_daemon 2>/dev/null; sleep 1; true")
         _sh(adb,
             "echo 0 > /sys/class/gpio/gpio0/value 2>/dev/null; "
             "usleep 20000; echo 1 > /sys/class/gpio/gpio0/value 2>/dev/null; "
@@ -360,18 +366,21 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         step(6, "run", "Verifying...")
         time.sleep(3)
         st = device_state(adb)
-        _sh(adb, "touch %s/analog-on" % ON_DEVICE_DIR)
-        if not st["daemon"] or not st["ui"]:
+        # After install the menu stays CLOSED (BACK long-press opens it) and
+        # the SDR daemon is intentionally not running: the video re-init
+        # pulsed the modem back to stock, so the analog hook re-arms at the
+        # next boot. Verify the modded UI only.
+        _sh(adb, "rm -f %s/analog-on" % ON_DEVICE_DIR)
+        if not st["ui"]:
             step(6, "fail", "Verify failed")
             done(False, "Analog installed but verification failed "
-                       "(daemon=%s ui=%s). Check the log."
-                       % (st["daemon"] or "none", st["ui"] or "none"))
+                       "(ui=%s). Check the log." % (st["ui"] or "none"))
             return
-        step(6, "ok", "Analog stack verified")
-        done(True, "Analog FPV + ODJI menu installed and running. "
-                   "The ODJI menu row is injected into the stock sidebar. "
-                   "The boot hook re-arms itself every power cycle - no PC "
-                   "needed after this click.")
+        step(6, "ok", "ODJI UI verified")
+        done(True, "Analog FPV + ODJI menu installed. Digital video is live "
+                   "now (feed + OSD). The analog hook re-arms itself at the "
+                   "next boot - after that, BACK long-press opens the ODJI "
+                   "menu and switches modes any time. No PC needed.")
     except Exception as e:
         log("ERROR: %s" % e)
         done(False, "Unexpected error: %s" % e)

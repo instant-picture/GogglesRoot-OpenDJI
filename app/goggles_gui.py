@@ -91,7 +91,7 @@ touch /cache/upgrade_test/persist_proof_ok
     echo "mod_ui_failed_boot_${BOOT} fallback stock" >> /cache/upgrade_test/persist.log
     setsid /system/bin/dji_glasses -g -f >> /cache/upgrade_test/stock-ui.log 2>&1 < /dev/null &
   else
-    touch $ODJI/analog-on
+    rm -f $ODJI/analog-on
     echo "mod_ui_up_boot_${BOOT}" >> /cache/upgrade_test/persist.log
   fi
 ) &
