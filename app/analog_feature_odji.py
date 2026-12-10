@@ -336,22 +336,41 @@ def install(adb, log, step, done, force=False, persist_sh=None):
             return
         step(5, "ok", "ODJI UI verified")
 
-        # REBOOT (v1.0.19, user spec): the installer never touches the
-        # modem, so THIS reboot is what arms analog - the boot chain runs
-        # the hook bring-up about 55 s into boot and resets the modem for
-        # roughly a minute; a drone connected during that window drops.
-        # Verify the reboot command actually went through; on failure
-        # tell the user to power-cycle instead of reporting success.
+        # REBOOT (v1.0.20, user field diagnosis): `adb reboot` reports rc 0
+        # on these goggles but does NOTHING - DJI's DUML-enabled adbd never
+        # passes the request to init (sys.powerctl stays empty). v1.0.19
+        # trusted that rc and lied. The Root flow's kernel-level reset is
+        # the proven method: sync, then echo b > /proc/sysrq-trigger (the
+        # shell dying mid-command is the EXPECTED outcome). Verification:
+        # the device must DROP OFF adb within ~15 s - a return code proves
+        # nothing. NOTE: adb will NOT come back by itself after the reboot
+        # (session root is RAM-only; the Root flow re-enables it over
+        # DUML), so disappearance is the confirmation - never wait for the
+        # device to return.
         step(6, "run", "Rebooting goggles...")
         try:
-            r = subprocess.run([adb, "reboot"], capture_output=True,
-                               text=True, timeout=15)
-            rc, err = r.returncode, (r.stderr or "").strip()
-        except Exception as e:
-            rc, err = -1, str(e)
-        if rc == 0:
-            step(6, "ok", "Reboot triggered")
-            log("adb reboot accepted - the goggles are restarting.")
+            subprocess.run(
+                [adb, "shell",
+                 "sync; sync; echo b > /proc/sysrq-trigger"],
+                capture_output=True, text=True, timeout=10)
+        except Exception:
+            pass  # the shell dying mid-command is the expected outcome
+        gone = False
+        for _ in range(15):
+            time.sleep(1)
+            try:
+                lst = subprocess.run([adb, "devices"],
+                                     capture_output=True, text=True,
+                                     timeout=5).stdout
+            except Exception:
+                continue
+            if not any(l.strip().endswith("device")
+                       for l in lst.splitlines()[1:]):
+                gone = True
+                break
+        if gone:
+            step(6, "ok", "Goggles rebooting")
+            log("Device dropped off adb - kernel reset confirmed.")
             done(True, "Analog FPV + ODJI menu installed - the goggles are "
                        "rebooting now. Wait about 2 minutes after the "
                        "goggles restart, then connect the drone. The analog "
@@ -361,16 +380,16 @@ def install(adb, log, step, done, force=False, persist_sh=None):
                        "digital video is live and analog is armed: BACK "
                        "long-press opens the ODJI menu to switch modes.")
         else:
-            step(6, "fail", "Auto-reboot failed - power-cycle manually")
-            log("adb reboot failed (rc=%s): %s" % (rc, err or "(no stderr)"))
+            step(6, "fail", "Reboot did not happen - power-cycle manually")
+            log("Device still on adb 15 s after the sysrq trigger - the "
+                "reboot did not happen.")
             done(False, "Analog FPV + ODJI menu is installed, but the "
-                        "automatic reboot did not go through%s. Power-cycle "
+                        "automatic reboot did not go through. Power-cycle "
                         "the goggles manually, then wait about 2 minutes "
                         "after they come back on, then connect the drone - "
                         "the analog hook bring-up resets the modem about "
                         "55 s into boot, and a drone connected during that "
-                        "window will drop."
-                        % (": " + err if err else ""))
+                        "window will drop.")
     except Exception as e:
         log("ERROR: %s" % e)
         done(False, "Unexpected error: %s" % e)
