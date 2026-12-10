@@ -47,7 +47,19 @@ cleanup() {
 fail() {
   log "FAIL: $1"
   cleanup
+  # ROLLBACK (G3, 2026-12-10): a failed bring-up used to leave the modem in a
+  # half-initialized state -- control link came up (drone "connects", OSD
+  # flows) but the video demodulator never got set up -> black picture until
+  # the next power cycle. Recover the modem the same way a stock boot does:
+  # gpio0 pulse back to BootROM, then let the STOCK agent re-init it.
+  log "rollback: gpio0 pulse -> BootROM, stock agent re-init"
+  gpio_pulse 2>/dev/null || log "rollback: gpio pulse failed (modem may still be in prior state)"
   setprop dji.sdrs_agent_service 1 2>/dev/null
+  sleep 12
+  # SELF-HEAL: skip bring-up on the next boot so the user always gets one
+  # clean stock boot after a failure. Cleared by the installer or manually.
+  touch "$ODJI/bringup-skip" 2>/dev/null
+  log "rollback done; bringup-skip set (next boot = clean stock)"
   rm -f "$PIDF"
   exit 1
 }
@@ -108,17 +120,17 @@ gpio_pulse() {
 }
 gi=0
 gpio_ok=0
-while [ $gi -lt 4 ]; do
+while [ $gi -lt 8 ]; do
   if gpio_pulse; then gpio_ok=1; break; fi
   gi=$((gi+1))
   log "warn: gpio0 pulse attempt $gi failed (agent race?); re-stopping agent and retrying"
   pkill -x s2_sdr_daemon 2>/dev/null
   setprop dji.sdrs_agent_service 0
-  sleep 2
+  sleep 3
   setprop dji.sdrs_agent_service 0
-  sleep 1
+  sleep 2
 done
-[ "$gpio_ok" = "1" ] || fail "gpio0 pulse failed after 4 attempts (agent never released gpio0/modem)"
+[ "$gpio_ok" = "1" ] || fail "gpio0 pulse failed after 8 attempts (agent never released gpio0/modem)"
 
 # ---------- phase 2: BootROM brload, then LK fastboot node ----------
 find_node() {

@@ -287,8 +287,8 @@ def install(adb, log, step, done, force=False, persist_sh=None):
         log("Restarting the stock UI under the mod loader...")
         # A deliberate reinstall is user consent: clear the loader crash
         # guard so repeated test reboots cannot leave mods silently disabled.
-        _sh(adb, "rm -f %s/DISABLED %s/state %s/main.lock"
-                 % (ON_DEVICE_DIR, ON_DEVICE_DIR, ON_DEVICE_DIR))
+        _sh(adb, "rm -f %s/DISABLED %s/state %s/main.lock %s/bringup-skip"
+                 % (ON_DEVICE_DIR, ON_DEVICE_DIR, ON_DEVICE_DIR, ON_DEVICE_DIR))
         _sh(adb, "pid=$(pidof dji_glasses); setprop dji.glasses_service 0; "
                  "[ -n \"$pid\" ] && kill $pid; "
                  "i=0; while pidof dji_glasses >/dev/null && [ $i -lt 50 ]; "

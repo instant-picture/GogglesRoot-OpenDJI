@@ -120,6 +120,13 @@ touch /cache/upgrade_test/persist_proof_ok
   ODJI=/data/local/tmp/odji
   [ -f "$ODJI/hook-autostart" ] || exit 0
   [ -f "$ODJI/bringup_on.sh" ] || exit 0
+  # SELF-HEAL: a failed bring-up leaves bringup-skip; the next boot then runs
+  # clean stock (digital video guaranteed). Cleared by the installer.
+  if [ -f "$ODJI/bringup-skip" ]; then
+    B=$(getprop persist.sys.boot_index)
+    echo "bringup_skipped_boot_${B} (previous bringup failed; remove $ODJI/bringup-skip to retry)" >> /cache/upgrade_test/persist.log
+    exit 0
+  fi
   B=$(getprop persist.sys.boot_index)
   /system/bin/sh "$ODJI/bringup_on.sh" >> /cache/upgrade_test/persist.log 2>&1
   echo "bringup_rc_$?_boot_${B}" >> /cache/upgrade_test/persist.log
