@@ -339,7 +339,11 @@ if [ -x "$DAEMON" ]; then
   # the set-amask/presend/sleep/window/workers/gate lines - this daemon
   # does not parse any of them.)
   rm -f "$ODJI/analog.status"
-  setsid "$DAEMON" --daemon > "$ODJI/sdr-daemon.log" 2>&1 < /dev/null &
+  # --target g3: without it the daemon defaults to N3 mode -- antenna AUTO then
+  # scans only 2 of the G3's 4 chains and the capture window uses the N3 default
+  # (1.9 MB) instead of the G3 default (0.98 MB). Upstream's own start script
+  # passes --target g3; the shipped daemon parses it (usage: [--target n3|g3]).
+  setsid "$DAEMON" --daemon --target g3 > "$ODJI/sdr-daemon.log" 2>&1 < /dev/null &
   i=0
   while [ ! -s "$ODJI/analog.status" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
   [ -s "$ODJI/analog.status" ] || log "warn: daemon never wrote analog.status (10s); commands may be lost"
