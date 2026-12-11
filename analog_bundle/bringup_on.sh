@@ -89,6 +89,28 @@ FW=$(getprop ro.build.version.incremental)
 [ -f "$VB/bootarea.img" ] || fail "$VB/bootarea.img missing"
 [ -d "$PROF" ] || fail "$PROF stage dir missing"
 
+# ---------- ap.img size preflight (WARN-ONLY -- never fails bring-up) ----------
+# The findings list the G3 1400 radio set at ap.img 317344 B / l1c.img
+# 644736 B, but a real unit in upstream issue #17 carries 309600 / 597856
+# instead -- image sets can legitimately differ per unit, so a hard abort on
+# one constant could break analog on the very goggles it is meant to protect.
+# Log the measured sizes and warn on a mismatch; bring-up continues regardless.
+mkdir -p "$ODJI" 2>/dev/null
+AP_SZ=$(wc -c < "$PROF/ap.img" 2>/dev/null)
+[ -n "$AP_SZ" ] || AP_SZ=$(wc -c < "$VB/ap.img" 2>/dev/null)
+if [ -n "$AP_SZ" ]; then
+  log "preflight: ap.img = $AP_SZ B"
+  if [ "$AP_SZ" != "317344" ]; then
+    log "warn: ap.img != 317344 B reference (findings, build 32055); unit may carry a different image set (cf. upstream issue #17) - continuing (warn-only)"
+  fi
+else
+  log "preflight: no ap.img under $PROF or $VB (warn-only; continuing)"
+fi
+L1C_SZ=$(wc -c < "$PROF/l1c.img" 2>/dev/null)
+if [ -n "$L1C_SZ" ]; then
+  log "preflight: l1c.img = $L1C_SZ B"
+fi
+
 if [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF" 2>/dev/null)" 2>/dev/null; then
   log "already running (pid $(cat "$PIDF" 2>/dev/null)); skip"
   exit 0
